@@ -18,6 +18,10 @@ async function main(): Promise<void> {
       nodeEnv: config.nodeEnv,
       mcpServerUrl: config.mcpServerUrl,
       simulatorEnabled: config.simulatorEnabled,
+      llmProvider: config.llmProvider,
+      llmConfigured: Boolean(config.llmProvider === 'groq' && config.llmApiKey),
+      llmModel: config.llmModel ?? null,
+      ...(config.llmConfigReason ? { llmConfigReason: config.llmConfigReason } : {}),
     });
   });
 

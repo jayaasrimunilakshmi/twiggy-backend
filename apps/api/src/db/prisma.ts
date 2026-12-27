@@ -41,7 +41,7 @@ export function getDatabaseUrl(): string {
   const databaseUrl = process.env.DATABASE_URL?.trim();
   if (!databaseUrl) {
     throw new Error(
-      'DATABASE_URL environment variable is required. Configure it in the host environment or copy .env.example to .env at the repository root.',
+      'DATABASE_URL environment variable is required. Configure it in the host environment or copy apps/api/.env.example to apps/api/.env.',
     );
   }
   return databaseUrl;

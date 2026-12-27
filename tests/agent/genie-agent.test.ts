@@ -374,4 +374,56 @@ describe('Genie AI Agent via Streamable HTTP MCP (guardrails, streaming, prompt 
     expect(turn2.body.order.status).toBe('PLACED');
     expect(turn2.body.toolTrace.some((t: { name: string; isError: boolean }) => t.name === 'confirm_order' && !t.isError)).toBe(true);
   });
+
+  it('lists titled user chat sessions via GET /api/agent/sessions with strict auth and cross-user isolation', async () => {
+    const unauth = await request(apiServer).get('/api/agent/sessions');
+    expect(unauth.status).toBe(401);
+
+    activeLlmBehavior = () => ({ content: 'Sample Genie reply.', toolCalls: [] });
+
+    const firstTurn = await request(apiServer)
+      .post('/api/agent/chat')
+      .set('Cookie', userACookie)
+      .set('X-CSRF-Token', userACsrf)
+      .send({ message: 'Chennai la veg biryani under 300 venum' });
+    expect(firstTurn.status).toBe(200);
+    const sidA = firstTurn.body.sessionId as string;
+
+    const userAList = await request(apiServer)
+      .get('/api/agent/sessions')
+      .set('Cookie', userACookie);
+    expect(userAList.status).toBe(200);
+    expect(Array.isArray(userAList.body.sessions)).toBe(true);
+    const foundA = (userAList.body.sessions as Array<{ id: string; title: string; messageCount: number; updatedAt: number }>).find(
+      (s) => s.id === sidA,
+    );
+    expect(foundA).toBeDefined();
+    expect(foundA?.title).toBe('Chennai la veg biryani under 300 venum');
+    expect((foundA?.messageCount ?? 0)).toBeGreaterThanOrEqual(2);
+
+    // Ensure sorted newest-first
+    const timestamps = (userAList.body.sessions as Array<{ updatedAt: number }>).map((s) => s.updatedAt);
+    for (let i = 1; i < timestamps.length; i += 1) {
+      expect(timestamps[i - 1]!).toBeGreaterThanOrEqual(timestamps[i]!);
+    }
+
+    // Cross-user isolation: User B must never see User A's session
+    const userBList = await request(apiServer)
+      .get('/api/agent/sessions')
+      .set('Cookie', userBCookie);
+    expect(userBList.status).toBe(200);
+    expect((userBList.body.sessions as Array<{ id: string }>).some((s) => s.id === sidA)).toBe(false);
+
+    // Deletion removes it from User A's list
+    const delRes = await request(apiServer)
+      .delete(`/api/agent/sessions/${sidA}`)
+      .set('Cookie', userACookie)
+      .set('X-CSRF-Token', userACsrf);
+    expect(delRes.status).toBe(200);
+
+    const afterDel = await request(apiServer)
+      .get('/api/agent/sessions')
+      .set('Cookie', userACookie);
+    expect((afterDel.body.sessions as Array<{ id: string }>).some((s) => s.id === sidA)).toBe(false);
+  });
 });

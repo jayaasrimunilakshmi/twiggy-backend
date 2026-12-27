@@ -2,7 +2,6 @@ const SENSITIVE_KEYS = new Set([
   'password',
   'passwordhash',
   'authorization',
-  'x-goog-api-key',
   'cookie',
   'set-cookie',
   'x-csrf-token',
@@ -12,13 +11,8 @@ const SENSITIVE_KEYS = new Set([
   'csrfsecret',
   'llmapikey',
   'llm_api_key',
-  'geminiapikey',
-  'gemini_api_key',
-  'googleapikey',
-  'google_api_key',
-  'hftoken',
-  'hf_token',
-  'huggingface_api_key',
+  'groqapikey',
+  'groq_api_key',
   'databaseurl',
   'confirmationtoken',
 ]);
@@ -27,9 +21,7 @@ function redactString(value: string): string {
   return value
     .replace(/(Bearer\s+)[A-Za-z0-9._\-]+/gi, '$1[REDACTED]')
     .replace(/([?&]key=)[^&\s]+/gi, '$1[REDACTED]')
-    .replace(/\bAIza[0-9A-Za-z_\-]{16,}\b/g, 'AIza[REDACTED]')
-    .replace(/\bAQ\.[0-9A-Za-z._\-]{20,}\b/g, 'AQ.[REDACTED]')
-    .replace(/\bhf_[A-Za-z0-9]{10,}\b/g, 'hf_[REDACTED]');
+    .replace(/\bgsk_[0-9A-Za-z_\-]{16,}\b/g, 'gsk_[REDACTED]');
 }
 
 function redactObject(value: unknown, depth = 0): unknown {

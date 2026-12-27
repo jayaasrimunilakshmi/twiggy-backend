@@ -90,13 +90,20 @@ export function createAgentRouter(
     } catch (error) {
       const code = error instanceof AppError ? error.code : 'INTERNAL_ERROR';
       const message =
-        error instanceof Error ? error.message : 'Unexpected error while streaming Genie response.';
+        error instanceof AppError
+          ? error.message
+          : 'Unexpected error while streaming Genie response.';
       writeSse('error', { code, message });
     } finally {
       if (!res.writableEnded) {
         res.end();
       }
     }
+  });
+
+  router.get('/agent/sessions', browserAuth, (req, res) => {
+    const sessions = agentService.listSessionsForUser(req.auth!.userId);
+    res.status(200).json({ sessions });
   });
 
   router.get('/agent/sessions/:id', browserAuth, (req, res) => {

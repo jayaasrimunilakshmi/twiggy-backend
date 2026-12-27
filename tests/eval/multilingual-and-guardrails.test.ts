@@ -5,6 +5,7 @@ import { createApp } from '../../apps/api/src/app.js';
 import type { AppConfig } from '../../apps/api/src/config/env.js';
 import { MemoryAppRepository } from '../../apps/api/src/db/memoryRepository.js';
 import { isExplicitConfirmationMessage } from '../../apps/api/src/modules/agent/agent.service.js';
+import { normalizeMultilingualDishQuery } from '../../apps/api/src/modules/menu/menu.service.js';
 import type {
   LlmCompletionResult,
   LlmDriver,
@@ -361,5 +362,44 @@ describe('Multilingual (Tamil, Tanglish, informal English) Genie Agent & guardra
       .send({ message: '   ' });
     expect(malformed.status).toBe(400);
     expect(malformed.body.error.code).toBe('VALIDATION_ERROR');
+  });
+
+  it('supports Hindi and Hinglish confirmation/rejection gates and multilingual dish query normalization', () => {
+    // Hindi & Hinglish confirmations vs rejections
+    expect(isExplicitConfirmationMessage('हाँ ऑर्डर करो')).toBe(true);
+    expect(isExplicitConfirmationMessage('ठीक है, कन्फर्म')).toBe(true);
+    expect(isExplicitConfirmationMessage('haan confirm karo')).toBe(true);
+    expect(isExplicitConfirmationMessage('theek hai order kar do')).toBe(true);
+    expect(isExplicitConfirmationMessage('nahi cancel karo')).toBe(false);
+    expect(isExplicitConfirmationMessage('haan but nahi, ruk jao')).toBe(false);
+    expect(isExplicitConfirmationMessage('मत करो रद्द करो')).toBe(false);
+
+    // Multilingual dish query normalization (Tamil, Tanglish, Hindi, Hinglish, typos)
+    expect(
+      normalizeMultilingualDishQuery({ q: 'veg biriyanai', limit: 10, offset: 0 }),
+    ).toMatchObject({ q: 'biryani', diet: 'veg' });
+    expect(
+      normalizeMultilingualDishQuery({ q: 'பிரியாணி', limit: 10, offset: 0 }),
+    ).toMatchObject({ q: 'biryani' });
+    expect(
+      normalizeMultilingualDishQuery({ q: 'बिरयानी', limit: 10, offset: 0 }),
+    ).toMatchObject({ q: 'biryani' });
+    expect(
+      normalizeMultilingualDishQuery({ q: 'jain thosai', limit: 10, offset: 0 }),
+    ).toMatchObject({ q: 'dosa', diet: 'jain' });
+    expect(
+      normalizeMultilingualDishQuery({ q: 'shakahari panner', limit: 10, offset: 0 }),
+    ).toMatchObject({ q: 'paneer', diet: 'veg' });
+    // Never relax a stricter jain filter down to veg
+    expect(
+      normalizeMultilingualDishQuery({ q: 'veg biriyanai', diet: 'jain', limit: 10, offset: 0 }),
+    ).toMatchObject({ q: 'biryani', diet: 'jain' });
+    // Real dataset lookup: Chennai veg biriyanai must return matching Veg Dum Biryani / Paneer Biryani dishes
+    expect(
+      Array.from(repo.dishes.values()).filter((d) => {
+        const r = repo.restaurants.get(d.restaurantId)!;
+        return r.city === 'Chennai' && d.vegType === 'veg' && d.name.toLowerCase().includes('biryani');
+      }).length,
+    ).toBeGreaterThan(0);
   });
 });

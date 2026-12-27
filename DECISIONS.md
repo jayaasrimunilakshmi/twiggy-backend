@@ -93,4 +93,4 @@ The following requirements are **not verified** in the workspace files ([README.
 9. **Cross-Domain Cookie `SameSite` Policy `[UNVERIFIED]`:**
    - Whether Vercel frontend and Render backend share a parent domain (allowing `SameSite=Lax`) or operate on separate public suffixes (requiring `SameSite=None; Secure` + strict CORS + CSRF header).
 10. **Target LLM Provider & Milestones `M1`–`M5` `[UNVERIFIED]`:**
-    - Specific LLM model/API provider (`OPENAI_API_KEY` / `GEMINI_API_KEY` / `ANTHROPIC_API_KEY`) and exact grading assertions for milestones `M1`–`M5` beyond `M6`.
+    - Configured exclusively for Groq Cloud (`LLM_PROVIDER=groq`, `GROQ_API_KEY`, `GROQ_MODEL=openai/gpt-oss-120b`); exact grading assertions for milestones `M1`–`M5` beyond `M6` remain unverified.

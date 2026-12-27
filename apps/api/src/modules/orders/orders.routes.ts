@@ -48,7 +48,7 @@ export function createOrdersRouter(
       const hasLegacyConfirmedFlag =
         req.body && typeof req.body === 'object' && 'confirmed' in req.body;
       throw new AppError(
-        hasLegacyConfirmedFlag ? 400 : 400,
+        400,
         hasLegacyConfirmedFlag ? 'CONFIRMATION_REQUIRED' : 'VALIDATION_ERROR',
         hasLegacyConfirmedFlag
           ? 'Bare confirmed=true is insufficient. Provide a valid server confirmation_token from checkout preview and idempotency_key.'

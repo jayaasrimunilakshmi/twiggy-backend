@@ -269,7 +269,13 @@ export async function runIntentEvaluation(options?: {
   datasetDir?: string;
 }): Promise<EvalReport> {
   const appConfigBase = loadAppConfig();
-  const useLive = Boolean(options?.liveLlm && appConfigBase.llmProvider !== 'none' && appConfigBase.llmApiKey);
+  const useLive = Boolean(options?.liveLlm);
+  if (useLive && (appConfigBase.llmProvider !== 'groq' || !appConfigBase.llmApiKey)) {
+    throw new Error(
+      appConfigBase.llmConfigReason ??
+        'Live LLM evaluation requires LLM_PROVIDER=groq and GROQ_API_KEY in apps/api/.env.',
+    );
+  }
 
   const repo = new MemoryAppRepository(options?.datasetDir);
   const internalSecret = 'eval-internal-mcp-secret-min-32-chars';
@@ -304,7 +310,7 @@ export async function runIntentEvaluation(options?: {
         apiKey: config.llmApiKey,
         model: config.llmModel,
         baseUrl: config.llmBaseUrl,
-        inferenceProvider: config.hfInferenceProvider,
+        reason: config.llmConfigReason,
         timeoutMs: config.llmTimeoutMs,
         maxRetries: config.llmMaxRetries,
       })

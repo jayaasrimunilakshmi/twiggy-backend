@@ -59,11 +59,11 @@ npm run dev:web   # Vite React frontend on http://localhost:5173
 * **URL:** Click **Track Live Order Status** (`/orders/<id>`), then click **Orders** in header (`/orders`).
 * **Expected result:** Order timeline steps highlight (`PLACED` -> progressing automatically if `ORDER_SIMULATOR_ENABLED=true`), itemized price snapshots match checkout, and order appears in **Order History**.
 
-### Step 9 — Genie AI Conversational Ordering (Requires Real `GEMINI_API_KEY` / `LLM_API_KEY`)
+### Step 9 — Genie AI Conversational Ordering (Requires Real `GROQ_API_KEY`)
 * **URL:** `http://localhost:5173/genie`
-* **Input 1 (if `LLM_PROVIDER=none`):** Ask `"Find open pure veg dishes in Chennai under 400"`.
+* **Input 1 (if `LLM_PROVIDER=none` or unconfigured):** Ask `"Find open pure veg dishes in Chennai under 400"`.
   * *Expected if unconfigured:* Clear red alert showing `LLM_NOT_CONFIGURED` with a Retry button (no fake response).
-* **Input 2 (when `LLM_PROVIDER=gemini` + valid `GEMINI_API_KEY`):** Ask in Tanglish `"Chennai la pure veg dinner ₹350 kulla venum, peanut illama"` and then follow up `"Add 1 item and show preview"`, then confirm ONLY after preview appears (`"aama confirm pannu"` / `"ஆம் ஆர்டர் செய்"`).
+* **Input 2 (when `LLM_PROVIDER=groq` + valid `GROQ_API_KEY`):** Ask in Tanglish `"Chennai la pure veg dinner ₹350 kulla venum, peanut illama"` and then follow up `"Add 1 item and show preview"`, then confirm ONLY after preview appears (`"aama confirm pannu"` / `"ஆம் ஆர்டர் செய்"`).
   * *Expected:* Live MCP tool trace shows real `search_dishes`, `add_to_cart`, `preview_checkout`, asks explicit confirmation before calling `confirm_order`, and displays the placed order link.
 
 ### Step 10 — Sign Out & Ownership Isolation
@@ -76,5 +76,5 @@ npm run dev:web   # Vite React frontend on http://localhost:5173
 
 1. **Opening (0:00–0:45):** Show Landing page (`/`) and emphasize why Twiggy Genie is built around safety: *120 restaurants, 3,000 dishes, zero guessed allergens, zero hallucinated orders, and single MCP execution plane.*
 2. **Allergen & Closed Kitchen Proof (0:45–1:30):** Visit `/restaurants/R013/menu` (closed kitchen blocked) and `/search` excluding `fish` (conservative `DECLARED_PARTIAL` refusal).
-3. **Genie AI Multilingual Ordering via Google Gemini + MCP (1:30–3:00):** Open `/genie`, click the Tanglish/Tamil prompt (`"Enakku Chennai la pure veg saapadu ₹350 kulla venum, peanut illama"`), show live collapsible **MCP Tools Executed** panel (`search_dishes` -> `add_to_cart` -> `preview_checkout`), highlight the pending confirmation card, and place the order explicitly via Tamil `"ஆம் ஆர்டர் செய்"`.
-4. **Order Snapshot & Two-Phase Integrity (3:00–3:45):** Click **Open Live Tracking** (`/orders/<id>`), verify price/diet snapshots, and show `/health` confirming database + Gemini readiness with zero secrets leaked.
+3. **Genie AI Multilingual Ordering via Groq Cloud + MCP (1:30–3:00):** Open `/genie`, click the Tanglish/Tamil prompt (`"Enakku Chennai la pure veg saapadu ₹350 kulla venum, peanut illama"`), show live collapsible **MCP Tools Executed** panel (`search_dishes` -> `add_to_cart` -> `preview_checkout`), highlight the pending confirmation card, and place the order explicitly via Tamil `"ஆம் ஆர்டர் செய்"`.
+4. **Order Snapshot & Two-Phase Integrity (3:00–3:45):** Click **Open Live Tracking** (`/orders/<id>`), verify price/diet snapshots, and show `/health` confirming database + Groq readiness with zero secrets leaked.

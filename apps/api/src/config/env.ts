@@ -27,11 +27,11 @@ export interface AppConfig {
   referenceTimezone: string;
   simulatorEnabled: boolean;
   simulatorIntervalMs: number;
-  llmProvider: 'huggingface' | 'openai' | 'gemini' | 'anthropic' | 'none';
+  llmProvider: 'groq' | 'none';
   llmApiKey?: string;
   llmModel?: string;
   llmBaseUrl?: string;
-  hfInferenceProvider?: string;
+  llmConfigReason?: string;
   llmTimeoutMs?: number;
   llmMaxRetries?: number;
 }
@@ -115,7 +115,8 @@ export function loadAppConfig(options?: { loadEnvFiles?: boolean }): AppConfig {
   );
 
   const externalMcpAuthSecret = process.env.EXTERNAL_MCP_AUTH_SECRET?.trim();
-  const externalMcpAuthMode: 'jwt' | 'disabled' = externalMcpAuthSecret ? 'jwt' : 'disabled';
+  const externalMcpAuthMode: 'jwt' | 'disabled' =
+    externalMcpAuthSecret && externalMcpAuthSecret.length >= 16 ? 'jwt' : 'disabled';
 
   const flatDeliveryFeeInr = parseNonNegativeInt('DELIVERY_FEE_FLAT_INR', 0);
   const packagingFeeInr = parseNonNegativeInt('PACKAGING_FEE_INR', 0);
@@ -147,19 +148,13 @@ export function loadAppConfig(options?: { loadEnvFiles?: boolean }): AppConfig {
       : null;
 
   const rawProvider = process.env.LLM_PROVIDER?.trim().toLowerCase() ?? 'none';
-  const normalizedProvider =
-    rawProvider === 'hf'
-      ? 'huggingface'
-      : rawProvider === 'google'
-        ? 'gemini'
-        : rawProvider;
-  const llmProvider: AppConfig['llmProvider'] =
-    normalizedProvider === 'gemini' ||
-    normalizedProvider === 'huggingface' ||
-    normalizedProvider === 'openai' ||
-    normalizedProvider === 'anthropic'
-      ? normalizedProvider
-      : 'none';
+  const isGroq = rawProvider === 'groq';
+  const isExplicitNone = rawProvider === '' || rawProvider === 'none';
+  const llmProvider: AppConfig['llmProvider'] = isGroq ? 'groq' : 'none';
+  const llmConfigReason =
+    !isGroq && !isExplicitNone
+      ? `Unsupported LLM_PROVIDER "${rawProvider}". Twiggy Genie supports only LLM_PROVIDER=groq with GROQ_API_KEY in apps/api/.env.`
+      : undefined;
 
   const llmTimeoutMs = Math.max(1000, parseNonNegativeInt('LLM_TIMEOUT_MS', 30000) || 30000);
   const llmMaxRetries = Math.min(5, parseNonNegativeInt('LLM_MAX_RETRIES', 2));
@@ -201,38 +196,24 @@ export function loadAppConfig(options?: { loadEnvFiles?: boolean }): AppConfig {
   if (process.env.COOKIE_DOMAIN?.trim()) {
     config.cookieDomain = process.env.COOKIE_DOMAIN.trim();
   }
-  if (externalMcpAuthSecret) {
+  if (externalMcpAuthSecret && externalMcpAuthSecret.length >= 16) {
     config.externalMcpAuthSecret = externalMcpAuthSecret;
   }
-  const resolvedApiKey =
-    llmProvider === 'gemini'
-      ? process.env.GEMINI_API_KEY?.trim() ||
-        process.env.GOOGLE_API_KEY?.trim() ||
-        process.env.LLM_API_KEY?.trim()
-      : llmProvider === 'huggingface'
-        ? process.env.HF_TOKEN?.trim() ||
-          process.env.HUGGINGFACE_API_KEY?.trim() ||
-          process.env.LLM_API_KEY?.trim()
-        : process.env.LLM_API_KEY?.trim();
-  if (resolvedApiKey) {
-    config.llmApiKey = resolvedApiKey;
+  if (llmConfigReason) {
+    config.llmConfigReason = llmConfigReason;
   }
-  if (process.env.LLM_MODEL?.trim()) {
-    config.llmModel = process.env.LLM_MODEL.trim();
-  } else if (llmProvider === 'gemini') {
-    config.llmModel = 'gemini-2.5-flash';
-  } else if (llmProvider === 'huggingface') {
-    config.llmModel = 'Qwen/Qwen2.5-72B-Instruct';
-  }
-  if (process.env.LLM_BASE_URL?.trim()) {
-    config.llmBaseUrl = process.env.LLM_BASE_URL.trim();
-  } else if (llmProvider === 'gemini') {
-    config.llmBaseUrl = 'https://generativelanguage.googleapis.com';
-  } else if (llmProvider === 'huggingface') {
-    config.llmBaseUrl = 'https://router.huggingface.co/v1';
-  }
-  if (process.env.HF_INFERENCE_PROVIDER?.trim()) {
-    config.hfInferenceProvider = process.env.HF_INFERENCE_PROVIDER.trim();
+  if (llmProvider === 'groq') {
+    const resolvedApiKey =
+      process.env.GROQ_API_KEY?.trim() || process.env.LLM_API_KEY?.trim();
+    if (resolvedApiKey) {
+      config.llmApiKey = resolvedApiKey;
+    }
+    config.llmModel =
+      process.env.GROQ_MODEL?.trim() ||
+      process.env.LLM_MODEL?.trim() ||
+      'openai/gpt-oss-120b';
+    config.llmBaseUrl =
+      process.env.LLM_BASE_URL?.trim() || 'https://api.groq.com/openai/v1';
   }
 
   return config;

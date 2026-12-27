@@ -12,9 +12,9 @@ describe('Backend per-service environment isolation (.env.example and .gitignore
     const apiExample = readFileSync(resolve(REPO_ROOT, 'apps/api/.env.example'), 'utf8');
     const mcpExample = readFileSync(resolve(REPO_ROOT, 'apps/mcp/.env.example'), 'utf8');
 
-    expect(apiExample).toContain('LLM_PROVIDER=gemini');
-    expect(apiExample).toContain('GEMINI_API_KEY=');
-    expect(apiExample).toContain('LLM_MODEL=');
+    expect(apiExample).toContain('LLM_PROVIDER=groq');
+    expect(apiExample).toContain('GROQ_API_KEY=');
+    expect(apiExample).toContain('GROQ_MODEL=');
     expect(apiExample).toContain('LLM_BASE_URL=');
     expect(apiExample).toContain('DATABASE_URL=');
 
@@ -23,7 +23,7 @@ describe('Backend per-service environment isolation (.env.example and .gitignore
     expect(mcpExample).toContain('INTERNAL_MCP_TOKEN_SECRET=');
     expect(mcpExample).toContain('MCP_SERVICE_SECRET=');
     expect(mcpExample).not.toContain('\nDATABASE_URL=');
-    expect(mcpExample).not.toContain('\nGEMINI_API_KEY=');
+    expect(mcpExample).not.toContain('\nGROQ_API_KEY=');
     expect(mcpExample).not.toContain('\nSESSION_SECRET=');
   });
 

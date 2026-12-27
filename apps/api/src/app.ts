@@ -69,7 +69,7 @@ export function createApp(options: CreateAppOptions): CreatedAppContext {
     apiKey: config.llmApiKey,
     model: config.llmModel,
     baseUrl: config.llmBaseUrl ?? process.env.LLM_BASE_URL,
-    inferenceProvider: config.hfInferenceProvider,
+    reason: config.llmConfigReason,
     timeoutMs: config.llmTimeoutMs,
     maxRetries: config.llmMaxRetries,
   };
