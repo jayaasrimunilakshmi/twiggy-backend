@@ -1,0 +1,202 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum VegType {
+  veg
+  egg
+  nonveg
+}
+
+enum AllergenMetadataStatus {
+  DECLARED_PARTIAL
+  VERIFIED_FULL
+}
+
+enum CartStatus {
+  ACTIVE
+  CHECKED_OUT
+  ABANDONED
+}
+
+// [PROVISIONAL / UNVERIFIED] Order lifecycle states pending official challenge specification.
+enum OrderStatus {
+  PLACED
+  CONFIRMED
+  PREPARING
+  OUT_FOR_DELIVERY
+  DELIVERED
+  CANCELLED
+}
+
+model User {
+  id             String   @id @default(uuid()) @db.Uuid
+  email          String   @unique @db.VarChar(255)
+  passwordHash   String   @map("password_hash") @db.VarChar(255)
+  name           String   @db.VarChar(255)
+  city           String?  @db.VarChar(100)
+  diet           String?  @db.VarChar(32)
+  allergens      String[] @default([])
+  budgetLimitInr Int?     @map("budget_limit_inr")
+  defaultAddress String?  @map("default_address") @db.VarChar(500)
+  defaultLat     Float?   @map("default_lat")
+  defaultLng     Float?   @map("default_lng")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  carts  Cart[]
+  orders Order[]
+
+  @@map("users")
+}
+
+model Restaurant {
+  // Preserves official dataset IDs (R001-R120) verbatim.
+  id          String   @id @db.VarChar(16)
+  name        String   @db.VarChar(255)
+  city        String   @db.VarChar(100)
+  cuisine     String   @db.VarChar(100)
+  description String   @db.Text
+  lat         Float
+  lng         Float
+  rating      Float
+  openHours   String   @map("open_hours") @db.VarChar(32)
+  isOpen      Boolean  @map("is_open")
+  priceBand   Int      @map("price_band")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  dishes Dish[]
+  carts  Cart[]
+  orders Order[]
+
+  @@index([city, isOpen, cuisine])
+  @@index([priceBand])
+  @@map("restaurants")
+}
+
+model Dish {
+  // Preserves official dataset IDs (D0001-D3000) verbatim.
+  // Intentionally no unique constraint on (restaurant_id, name): 739 pairs repeat in dataset.
+  id                     String                 @id @db.VarChar(16)
+  restaurantId           String                 @map("restaurant_id") @db.VarChar(16)
+  name                   String                 @db.VarChar(255)
+  vegType                VegType                @map("veg_type")
+  jainFriendly           Boolean                @map("jain_friendly")
+  spiceLevel             Int                    @map("spice_level")
+  allergens              String[]               @default([])
+  ingredientsAvailable   Boolean                @default(false) @map("ingredients_available")
+  allergenMetadataStatus AllergenMetadataStatus @default(DECLARED_PARTIAL) @map("allergen_metadata_status")
+  price                  Int
+  prepMinutes            Int                    @map("prep_minutes")
+  rating                 Float
+  createdAt              DateTime               @default(now()) @map("created_at")
+  updatedAt              DateTime               @updatedAt @map("updated_at")
+
+  restaurant Restaurant  @relation(fields: [restaurantId], references: [id], onDelete: Restrict)
+  cartItems  CartItem[]
+  orderItems OrderItem[]
+
+  @@index([restaurantId, vegType, jainFriendly, price])
+  @@index([spiceLevel])
+  @@index([allergens], type: Gin)
+  @@map("dishes")
+}
+
+model Cart {
+  // Migration phase requirement: add PostgreSQL partial unique index enforcing at most one
+  // ACTIVE cart per user while preserving CHECKED_OUT and ABANDONED cart history:
+  //   CREATE UNIQUE INDEX carts_one_active_per_user_idx ON carts (user_id) WHERE status = 'ACTIVE';
+  id                             String     @id @default(uuid()) @db.Uuid
+  userId                         String     @map("user_id") @db.Uuid
+  restaurantId                   String?    @map("restaurant_id") @db.VarChar(16)
+  status                         CartStatus @default(ACTIVE)
+  pendingConfirmationTokenHash   String?    @map("pending_confirmation_token_hash") @db.VarChar(255)
+  pendingConfirmationPayloadHash String?    @map("pending_confirmation_payload_hash") @db.VarChar(255)
+  pendingConfirmationBudgetInr   Int?       @map("pending_confirmation_budget_inr")
+  pendingConfirmationExpiresAt   DateTime?  @map("pending_confirmation_expires_at")
+  createdAt                      DateTime   @default(now()) @map("created_at")
+  updatedAt                      DateTime   @updatedAt @map("updated_at")
+
+  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  restaurant Restaurant? @relation(fields: [restaurantId], references: [id], onDelete: Restrict)
+  items      CartItem[]
+  order      Order?
+
+  @@index([userId, status, updatedAt(sort: Desc)])
+  @@map("carts")
+}
+
+model CartItem {
+  id        String   @id @default(uuid()) @db.Uuid
+  cartId    String   @map("cart_id") @db.Uuid
+  dishId    String   @map("dish_id") @db.VarChar(16)
+  quantity  Int
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  cart Cart @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  dish Dish @relation(fields: [dishId], references: [id], onDelete: Restrict)
+
+  @@unique([cartId, dishId])
+  @@map("cart_items")
+}
+
+model Order {
+  id                     String      @id @default(uuid()) @db.Uuid
+  userId                 String      @map("user_id") @db.Uuid
+  restaurantId           String      @map("restaurant_id") @db.VarChar(16)
+  cartId                 String?     @unique @map("cart_id") @db.Uuid
+  status                 OrderStatus @default(PLACED)
+  deliveryAddress        String      @map("delivery_address") @db.VarChar(500)
+  deliveryLat            Float?      @map("delivery_lat")
+  deliveryLng            Float?      @map("delivery_lng")
+  subtotalInr            Int         @map("subtotal_inr")
+  deliveryFeeInr         Int         @map("delivery_fee_inr")
+  taxInr                 Int         @map("tax_inr")
+  totalInr               Int         @map("total_inr")
+  prepMinutesMax         Int         @map("prep_minutes_max")
+  estimatedTravelMinutes Int?        @map("estimated_travel_minutes")
+  estimatedEtaMinutes    Int?        @map("estimated_eta_minutes")
+  idempotencyKey         String      @map("idempotency_key") @db.VarChar(255)
+  confirmedAt            DateTime    @map("confirmed_at")
+  statusUpdatedAt        DateTime    @default(now()) @map("status_updated_at")
+  createdAt              DateTime    @default(now()) @map("created_at")
+  updatedAt              DateTime    @updatedAt @map("updated_at")
+
+  user       User        @relation(fields: [userId], references: [id], onDelete: Restrict)
+  restaurant Restaurant  @relation(fields: [restaurantId], references: [id], onDelete: Restrict)
+  cart       Cart?       @relation(fields: [cartId], references: [id], onDelete: SetNull)
+  items      OrderItem[]
+
+  @@unique([userId, idempotencyKey])
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([status])
+  @@map("orders")
+}
+
+model OrderItem {
+  id                             String                 @id @default(uuid()) @db.Uuid
+  orderId                        String                 @map("order_id") @db.Uuid
+  dishId                         String                 @map("dish_id") @db.VarChar(16)
+  dishNameSnapshot               String                 @map("dish_name_snapshot") @db.VarChar(255)
+  vegTypeSnapshot                VegType                @map("veg_type_snapshot")
+  jainFriendlySnapshot           Boolean                @map("jain_friendly_snapshot")
+  allergensSnapshot              String[]               @map("allergens_snapshot")
+  ingredientsAvailableSnapshot   Boolean                @map("ingredients_available_snapshot")
+  allergenMetadataStatusSnapshot AllergenMetadataStatus @map("allergen_metadata_status_snapshot")
+  unitPriceInr                   Int                    @map("unit_price_inr")
+  quantity                       Int
+  lineTotalInr                   Int                    @map("line_total_inr")
+  createdAt                      DateTime               @default(now()) @map("created_at")
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  dish  Dish  @relation(fields: [dishId], references: [id], onDelete: Restrict)
+
+  @@map("order_items")
+}
